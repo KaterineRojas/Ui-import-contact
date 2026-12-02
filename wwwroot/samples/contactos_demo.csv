@@ -1,0 +1,13 @@
+﻿Nombre;Código empleado;Empresa;Departamento;Teléfono;Teléfono 2;Correo;WhatsApp;Dirección;Tipo;Notas;Columna extra
+Ana Prueba;emp0353;DEMO-CHILE;GM Office;100000000001;;ana.prueba@demo.example.com;;Oficina 000, Edificio Demo, Parque Ejemplo, Ciudad Ficticia, 000000;Empleado;;x
+Marco Rivas;;Andes Trading;Compras;+59100000001;+59100000002;marco.rivas@andes.example.com;+59100000001;Av. Ejemplo 100, Cochabamba;Cliente;Prefiere llamadas por la tarde;
+Víctor Ficticio;;ACME-US;Sales;+10000000003;;victor.ficticio@acme.example.com;;;Cliente;;
+Lucía Paredes;;Paredes Logística;Operaciones;;;lucia@paredes.example.com;;Zona Sur, La Paz;Proveedor;;
+Bruno Ensayo;;DEMO-TW;R&D;+886000000004;;bruno.ensayo@demo;;;Cliente;;
+Sara Modelo;emp0412;ACME-BO;RRHH;+59100000005;;sara.modelo@acme.example.com;;Calle Ejemplo 200, Cochabamba;Empleado;;
+;;Grupo Sol;Finanzas;+56000000006;;pagos@gruposol.example.com;;Santiago, Chile;Cliente;Falta nombre del contacto;
+Tomás Ortega;;TecnoParts;Ventas;+5490000000007;;tomas.ortega@tecnoparts.example.com;;Buenos Aires;Proveedor;;
+Valeria Quispe;;Minera Andina;Logística;+59100000008;;valeria.quispe@minera.example.com;;Oruro;Cliente;;
+Diego Fernández;;Andes Trading;Gerencia;+59100000009;;marco.rivas@andes.example.com;;Cochabamba;Cliente;Mismo correo que Marco (duplicado en archivo);
+Carlos Muestra;emp0501;DEMO-CHILE;Finance;+56000000010;;"carlos.muestra@demo.example.com; carlos.personal@mail.example.com";;Santiago, Chile;Employee;;
+Paola Rojas;;Distribuidora Sur;Ventas;+59100000011;;paola.rojas@dsur.example.com;;Tarija;Cliente;;

@@ -1,0 +1,15 @@
+# Netlify no trae .NET: el build lo instala con el script oficial y publica wwwroot.
+[build]
+  command = """
+    curl -sSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && \
+    chmod +x dotnet-install.sh && \
+    ./dotnet-install.sh --channel 8.0 --install-dir ./.dotnet && \
+    ./.dotnet/dotnet publish AtomCrm.ContactsDemo.csproj -c Release -o out
+  """
+  publish = "out/wwwroot"
+
+# SPA: cualquier ruta cae en index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

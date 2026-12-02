@@ -1,0 +1,389 @@
+@inject TabularFileReader Reader
+@inject ColumnMapper Mapper
+@inject ContactImportService ImportService
+@inject IJSRuntime JS
+
+<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="imp-title" class="w-full max-h-full max-w-[1180px] bg-slate-50 rounded-[20px] shadow-2xl overflow-hidden flex flex-col">
+
+        <header class="shrink-0 flex flex-wrap items-center gap-4 px-[30px] py-3 bg-white border-b border-slate-200">
+            <div class="w-[46px] h-[46px] rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+            </div>
+            <div class="flex-1 min-w-[240px]">
+                <h2 id="imp-title" class="text-2xl font-extrabold">Import Contacts</h2>
+                <p class="text-[15px] text-slate-600">
+                    @(_data is null ? "Create many contacts at once from a CSV or Excel file" : $"{_data.FileName} · {_data.Rows.Count} rows")
+                </p>
+            </div>
+            <button aria-label="Cerrar" class="p-2 text-slate-500 hover:text-slate-900" @onclick="OnClose">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+        </header>
+
+        @* Stepper *@
+        <ol class="shrink-0 flex flex-wrap items-center gap-2.5 px-[30px] py-2.5 bg-white border-b border-slate-200 text-[15px] font-bold">
+            @for (int i = 0; i < StepNames.Length; i++)
+            {
+                var n = i;
+                var state = n < (int)_step ? "done" : n == (int)_step ? "current" : "todo";
+                if (n > 0)
+                {
+                    <li aria-hidden="true" class="w-8 h-px bg-slate-300"></li>
+                }
+                <li class="flex items-center gap-2 @(state == "done" ? "text-green-700" : state == "current" ? "text-indigo-700" : "text-slate-500")" aria-current="@(state == "current" ? "step" : null)">
+                    <span class="w-[26px] h-[26px] rounded-full flex items-center justify-center text-[13px] @(state == "done" ? "bg-green-100" : state == "current" ? "bg-indigo-600 text-white" : "border-2 border-slate-300")">@(state == "done" ? "✓" : (n + 1).ToString())</span>
+                    @StepNames[n]
+                </li>
+            }
+        </ol>
+
+        @switch (_step)
+        {
+            case Step.Upload when _data is not null && _error is null && !_loading:
+                <div class="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-5">
+                    <div class="text-center">
+                        <h3 class="text-[22px] font-black">How do you want to import?</h3>
+                        <p class="text-[15px] text-slate-600">@_data.Rows.Count rows · @_data.Headers.Count columns</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-3xl mx-auto">
+                        <button class="rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-500 p-6 text-left flex flex-col gap-2" @onclick="ImportManually">
+                            <strong class="text-[19px]">✎ Manual</strong>
+                            <span class="text-[15px] text-slate-600">You choose which file column goes into each field, then review the contacts.</span>
+                        </button>
+                        <button class="rounded-2xl border-2 border-indigo-600 bg-indigo-50 hover:bg-indigo-100 p-6 text-left flex flex-col gap-2" @onclick="ImportWithAi">
+                            <strong class="text-[19px] text-indigo-800">✨ With AI</strong>
+                            <span class="text-[15px] text-slate-600">Columns are selected for you and you go straight to reviewing the contacts.</span>
+                            <span class="text-[12px] text-slate-500">Demo: automatic detection in your browser, no AI model connected yet.</span>
+                        </button>
+                    </div>
+                </div>
+                <footer class="shrink-0 flex flex-wrap items-center gap-3 px-[30px] py-3 bg-white border-t border-slate-200">
+                    <button class="h-11 px-6 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="Reset">← Choose another file</button>
+                    <div class="flex-1"></div>
+                    <button class="h-11 px-7 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="OnClose">Cancel</button>
+                </footer>
+                break;
+
+            case Step.Upload:
+                <div class="flex-1 min-h-0 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6">
+                    <div class="relative border-2 border-dashed rounded-2xl p-10 text-center flex flex-col items-center gap-3 @(_dragOver ? "border-indigo-600 bg-indigo-100" : "border-indigo-300 bg-indigo-50")"
+                         @ondragenter="() => _dragOver = true" @ondragleave="() => _dragOver = false" @ondrop="() => _dragOver = false">
+                        <svg class="text-indigo-700" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 12v8M9 15l3-3 3 3" /></svg>
+                        <strong class="text-[19px] text-indigo-900">Drag a file here or click to browse</strong>
+                        <span class="text-[15px] text-slate-600">.csv, .xlsx · max. 5 MB · up to @ContactImportService.MaxRows rows</span>
+                        @if (_loading)
+                        {
+                            <span class="text-indigo-700 font-bold">Reading file…</span>
+                        }
+                        @* InputFile cubre toda la zona: así funciona arrastrar y soltar sin JS *@
+                        <InputFile OnChange="OnFileSelected" accept=".csv,.xlsx,.txt,.tsv" aria-label="Choose file"
+                                   class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    </div>
+
+                    <div class="flex flex-col gap-4">
+                        <label class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl p-4 text-[15px]">
+                            <input type="checkbox" class="w-5 h-5 accent-indigo-600" @bind="_firstRowIsHeader" />
+                            First row contains column headers
+                        </label>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-2 text-[15px]">
+                            <strong class="tracking-wider text-[13px] text-slate-700">NO FILE YET?</strong>
+                            <a class="font-bold text-indigo-700 hover:underline" href="samples/plantilla_contactos.csv" download>⤓ Download template (.csv)</a>
+                            <span class="text-slate-500 text-[13px] mt-2">Test files (include errors and duplicates on purpose):</span>
+                            <a class="font-bold text-indigo-700 hover:underline" href="samples/contactos_demo.xlsx" download>⤓ contactos_demo.xlsx</a>
+                            <a class="font-bold text-indigo-700 hover:underline" href="samples/contactos_demo.csv" download>⤓ contactos_demo.csv (separated by ;)</a>
+                        </div>
+                        @if (_error is not null)
+                        {
+                            <div role="alert" class="rounded-xl border border-red-300 bg-red-50 text-red-800 px-4 py-3 text-[15px]">@_error</div>
+                        }
+                    </div>
+                </div>
+                <footer class="shrink-0 flex items-center justify-end gap-3 px-[30px] py-3 bg-white border-t border-slate-200">
+                    <button class="h-11 px-7 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="OnClose">Cancel</button>
+                </footer>
+                break;
+
+            case Step.Map:
+                var preview = PreviewDrafts();
+                var invalid = preview.Count(d => ImportService.Validate(d).Count > 0);
+                var findDuplicate = ImportService.DuplicateChecker(preview);
+                var dups = preview.Count(d => ImportService.Validate(d).Count == 0 && findDuplicate(d) is not null);
+                var ready = preview.Count - invalid - dups;
+                var missing = MissingRequired();
+                <div class="flex-1 min-h-0 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl p-3.5">
+                            <div class="w-11 h-11 rounded-lg bg-green-100 text-green-700 font-black text-[11px] flex items-center justify-center">@Path.GetExtension(_data!.FileName).TrimStart('.').ToUpperInvariant()</div>
+                            <div class="flex-1 min-w-0 text-[14px] text-slate-600">
+                                <strong class="block text-[16px] text-slate-900 truncate">@_data.FileName</strong>
+                                @(string.IsNullOrEmpty(_data.SheetName) ? "" : $"Sheet “{_data.SheetName}” · ")@_data.Rows.Count rows · @_data.Headers.Count columns
+                            </div>
+                            <button class="text-slate-500 hover:text-slate-900 px-2" aria-label="Remove file" @onclick="Reset">✕</button>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-2.5 text-[15px]">
+                            <strong class="tracking-wider text-[13px] text-slate-700">PRE-CHECK</strong>
+                            <div class="flex justify-between"><span>Ready to import</span><strong class="text-green-700">@ready</strong></div>
+                            <div class="flex justify-between"><span>Need fixes (required / format)</span><strong class="text-amber-700">@invalid</strong></div>
+                            <div class="flex justify-between"><span>Possible duplicates (email)</span><strong class="text-red-700">@dups</strong></div>
+                            @if (_data.Rows.Count > ContactImportService.MaxRows)
+                            {
+                                <div class="text-[13px] text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Only the first @ContactImportService.MaxRows rows will be imported.</div>
+                            }
+                            <label class="flex items-center gap-2.5 text-[14px] text-slate-600 mt-1">
+                                <input type="checkbox" class="w-4 h-4 accent-indigo-600" checked="@_firstRowIsHeader" @onchange="ToggleHeader" />
+                                First row contains headers
+                            </label>
+                        </div>
+                        <p class="text-[13px] text-slate-500">Owner, department, status and created date are set automatically. Several columns can map to Phone or Email (e.g. “Teléfono 2”).</p>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+                        <div class="flex flex-wrap justify-between items-center gap-2 px-5 py-4 border-b border-slate-200">
+                            <strong class="text-[17px]">Column mapping</strong>
+                            <span class="text-[14px] text-slate-600">@_mappings.Count(m => m.AutoMatched) of @_mappings.Count matched automatically</span>
+                        </div>
+                        @if (missing.Count > 0)
+                        {
+                            <div role="alert" class="mx-5 mt-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-2.5 text-[14px]">
+                                No column is mapped to <strong>@string.Join(", ", missing)</strong>. You can still continue and type them in the review.
+                            </div>
+                        }
+                        <div class="overflow-x-auto max-h-[340px] overflow-y-auto scroll-thin">
+                            <table class="w-full border-collapse text-[15px]">
+                                <thead class="sticky top-0 bg-slate-50 text-slate-600 text-left text-[12px] tracking-wider">
+                                    <tr>
+                                        <th class="px-5 py-2.5">FILE COLUMN</th>
+                                        <th class="px-3 py-2.5">SAMPLE</th>
+                                        <th class="px-3 py-2.5">ATOM FIELD</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in _mappings)
+                                    {
+                                        <tr @key="m.Index" class="border-t border-slate-100">
+                                            <td class="px-5 py-2 font-bold whitespace-nowrap">@m.Header</td>
+                                            <td class="px-3 py-2 text-slate-600 max-w-[240px] truncate" title="@m.Sample">@(string.IsNullOrEmpty(m.Sample) ? "—" : m.Sample)</td>
+                                            <td class="px-3 py-1.5">
+                                                <select @bind="m.Field" aria-label="@($"Field for {m.Header}")"
+                                                        class="w-full h-10 rounded-lg px-2 text-[14px] @(m.Field == ImportField.Ignore ? "border border-dashed border-slate-300 bg-white text-slate-500" : IsConflict(m) ? "border-2 border-amber-500 bg-amber-50" : "border border-slate-300 bg-slate-50")">
+                                                    @foreach (var f in Enum.GetValues<ImportField>())
+                                                    {
+                                                        <option value="@f">@ColumnMapper.Label(f)</option>
+                                                    }
+                                                </select>
+                                                @if (IsConflict(m))
+                                                {
+                                                    <span class="block text-[12px] text-amber-800 mt-1">Also used by another column — the last one wins.</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <footer class="shrink-0 flex flex-wrap items-center gap-3 px-[30px] py-3 bg-white border-t border-slate-200">
+                    <button class="h-11 px-6 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="BackToChoice">← Back</button>
+                    <div class="flex-1"></div>
+                    <button class="h-11 px-7 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="OnClose">Cancel</button>
+                    <button class="h-11 px-7 rounded-[14px] bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white text-[17px] font-extrabold shadow-lg shadow-indigo-300/60"
+                            disabled="@(preview.Count == 0)" @onclick="StartReview">
+                        Review @preview.Count contacts →
+                    </button>
+                </footer>
+                break;
+
+            case Step.Review:
+                <ImportReview Drafts="_drafts" BackLabel="@(_mappingSkipped ? "← Back" : "← Mapping")"
+                              OnBack="() => _step = _mappingSkipped ? Step.Upload : Step.Map" OnFinish="() => _step = Step.Summary" />
+                break;
+
+            case Step.Summary:
+                var approved = _drafts.Where(d => d.Status == DraftStatus.Approved).ToList();
+                var skipped = _drafts.Where(d => d.Status != DraftStatus.Approved).ToList();
+                <div class="flex-1 min-h-0 overflow-y-auto px-[30px] py-8 flex flex-col items-center gap-5 text-center">
+                    <div class="w-[76px] h-[76px] rounded-full bg-green-100 text-green-700 text-4xl flex items-center justify-center">✓</div>
+                    <h3 class="text-[28px] font-black">Review complete</h3>
+                    <p class="text-[17px] text-slate-600 max-w-xl">
+                        <strong class="text-slate-900">@approved.Count</strong> contacts are ready to be created and
+                        <strong class="text-slate-900">@skipped.Count</strong> were skipped. Skipped rows can be downloaded, fixed and imported again.
+                    </p>
+                    @if (approved.Count > 0)
+                    {
+                        <div class="flex flex-wrap justify-center gap-2 max-w-3xl">
+                            @foreach (var d in approved.Take(24))
+                            {
+                                <span class="px-3 py-1 rounded-full bg-white border border-slate-200 text-[14px]">@d.Name</span>
+                            }
+                            @if (approved.Count > 24)
+                            {
+                                <span class="px-3 py-1 text-[14px] text-slate-500">+@(approved.Count - 24) more</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <footer class="shrink-0 flex flex-wrap items-center gap-3 px-[30px] py-3 bg-white border-t border-slate-200">
+                    <button class="h-11 px-6 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="() => _step = Step.Review">← Back to review</button>
+                    <div class="flex-1"></div>
+                    @if (skipped.Count > 0)
+                    {
+                        <button class="h-11 px-6 rounded-[14px] border border-slate-300 bg-white text-[17px] font-semibold hover:bg-slate-50" @onclick="() => DownloadSkipped(skipped)">⤓ Skipped rows (.csv)</button>
+                    }
+                    <button class="h-11 px-7 rounded-[14px] bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white text-[17px] font-extrabold"
+                            disabled="@(approved.Count == 0)" @onclick="() => Commit(approved)">
+                        Create @approved.Count contacts
+                    </button>
+                </footer>
+                break;
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<List<Contact>> OnImported { get; set; }
+
+    private enum Step { Upload, Map, Review, Summary }
+    private static readonly string[] StepNames = { "Upload file", "Map columns", "Review one by one", "Summary" };
+
+    private Step _step = Step.Upload;
+    private bool _firstRowIsHeader = true;
+    private bool _dragOver;
+    private bool _loading;
+    private bool _mappingSkipped; // true si "With AI" saltó directo a la revisión
+    private string? _error;
+    private byte[]? _fileBytes;
+    private string _fileName = "";
+    private TabularData? _data;
+    private List<ColumnMapping> _mappings = new();
+    private List<ContactDraft> _drafts = new();
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _data = null;
+        _dragOver = false;
+        var file = e.File;
+        var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+
+        if (ext == ".xls")
+        {
+            _error = "Excel 97-2003 (.xls) files are not supported. Open it in Excel and “Save as” .xlsx or .csv.";
+            return;
+        }
+        if (!TabularFileReader.SupportedExtensions.Contains(ext))
+        {
+            _error = $"“{file.Name}” is not a supported file. Use .csv or .xlsx.";
+            return;
+        }
+        if (file.Size > ContactImportService.MaxFileBytes)
+        {
+            _error = "The file is larger than 5 MB.";
+            return;
+        }
+
+        try
+        {
+            _loading = true;
+            await using var stream = file.OpenReadStream(ContactImportService.MaxFileBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            _fileBytes = ms.ToArray();
+            _fileName = file.Name;
+            Parse();
+            if (_data!.Rows.Count == 0)
+            {
+                _error = "The file has no data rows.";
+                return;
+            }
+            // Se queda en el paso 1 mostrando la elección Manual / With AI
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not read the file: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Parse()
+    {
+        using var ms = new MemoryStream(_fileBytes!);
+        _data = Reader.Read(ms, _fileName, _firstRowIsHeader);
+        _mappings = Mapper.AutoMap(_data);
+    }
+
+    private void ImportManually()
+    {
+        // Recalcular por si antes se eligió "With AI"
+        _mappings = Mapper.AutoMap(_data!);
+        _mappingSkipped = false;
+        _step = Step.Map;
+    }
+
+    private void ImportWithAi()
+    {
+        _mappings = Mapper.SmartMap(_data!);
+        // Si falta una columna obligatoria, mostrar el mapeo para que el usuario la elija
+        _mappingSkipped = MissingRequired().Count == 0;
+        if (_mappingSkipped) StartReview();
+        else _step = Step.Map;
+    }
+
+    // Vuelve a la elección Manual / With AI conservando el archivo cargado
+    private void BackToChoice() => _step = Step.Upload;
+
+    private void ToggleHeader(ChangeEventArgs e)
+    {
+        _firstRowIsHeader = e.Value is true || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        Parse();
+    }
+
+    private List<ContactDraft> PreviewDrafts() => _data is null ? new() : ImportService.BuildDrafts(_data, _mappings);
+
+    private List<string> MissingRequired()
+    {
+        var mapped = _mappings.Select(m => m.Field).ToHashSet();
+        var missing = new List<string>();
+        if (!mapped.Contains(ImportField.Name)) missing.Add("Name");
+        if (!mapped.Contains(ImportField.Phone)) missing.Add("Phone");
+        if (!mapped.Contains(ImportField.Email)) missing.Add("Email");
+        return missing;
+    }
+
+    private bool IsConflict(ColumnMapping m) =>
+        m.Field != ImportField.Ignore && !ColumnMapper.AllowsMany(m.Field) && _mappings.Count(x => x.Field == m.Field) > 1;
+
+    private void StartReview()
+    {
+        _drafts = PreviewDrafts();
+        _step = Step.Review;
+    }
+
+    private void Reset()
+    {
+        _data = null;
+        _fileBytes = null;
+        _mappings.Clear();
+        _drafts.Clear();
+        _error = null;
+        _step = Step.Upload;
+    }
+
+    private async Task DownloadSkipped(List<ContactDraft> skipped)
+    {
+        var name = Path.GetFileNameWithoutExtension(_fileName) + "_skipped.csv";
+        await JS.InvokeVoidAsync("atomDownload", name, ImportService.SkippedCsv(skipped));
+    }
+
+    private async Task Commit(List<ContactDraft> approved)
+    {
+        var created = ImportService.Commit(approved);
+        await OnImported.InvokeAsync(created);
+    }
+}

@@ -1,0 +1,213 @@
+@inject ContactImportService ImportService
+
+@* Revisión uno por uno: cola a la izquierda, formulario editable a la derecha. *@
+@{
+    // Se calcula una sola vez por render
+    var findDuplicate = ImportService.DuplicateChecker(Drafts);
+    var visible = Visible(findDuplicate).ToList();
+    var validPending = Drafts.Count(d => d.Status == DraftStatus.Pending && IsClean(d, findDuplicate));
+    var currentDuplicate = findDuplicate(Current);
+}
+<div class="shrink-0 flex items-center gap-2 flex-wrap px-[30px] py-2 bg-white border-b border-slate-200 text-[14px] font-extrabold">
+    <span class="px-3 py-1.5 rounded-full bg-green-100 text-green-800">@Count(DraftStatus.Approved) approved</span>
+    <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600">@Count(DraftStatus.Skipped) skipped</span>
+    <span class="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-800">@Count(DraftStatus.Pending) pending</span>
+    <div class="flex-1"></div>
+    <label class="flex items-center gap-2 font-semibold text-slate-600">
+        Show
+        <select @bind="_filter" class="h-9 rounded-lg border border-slate-300 px-2 bg-white">
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="issues">With issues</option>
+            <option value="approved">Approved</option>
+            <option value="skipped">Skipped</option>
+        </select>
+    </label>
+</div>
+<div aria-hidden="true" class="shrink-0 h-1.5 bg-slate-200"><div class="h-1.5 bg-indigo-600 transition-all" style="width:@(ProgressPct)%"></div></div>
+
+<div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
+    <aside class="md:w-[270px] shrink-0 md:min-h-0 border-b md:border-b-0 md:border-r border-slate-200 bg-white flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+            <strong class="text-[13px] tracking-wider text-slate-700">QUEUE</strong>
+            <span class="text-[13px] text-slate-500">@visible.Count of @Drafts.Count</span>
+        </div>
+        <div class="flex flex-col gap-1.5 p-2.5 overflow-y-auto scroll-thin max-h-[240px] md:max-h-none md:flex-1 md:min-h-0">
+            @foreach (var d in visible)
+            {
+                var i = Drafts.IndexOf(d);
+                var bad = ImportService.Validate(d).Count > 0;
+                var dup = findDuplicate(d) is not null;
+                <button @key="d.RowNumber" @onclick="() => _idx = i"
+                        class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-[10px] text-left border-2 @(i == _idx ? "border-indigo-600 bg-indigo-50" : "border-transparent hover:bg-slate-50") @(d.Status == DraftStatus.Skipped ? "opacity-60" : "")">
+                    <span class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[13px] font-black @DotClass(d, bad, dup)">@DotMark(d, bad, dup)</span>
+                    <span class="flex-1 min-w-0">
+                        <span class="block font-bold text-[15px] truncate">@(string.IsNullOrWhiteSpace(d.Name) ? "(no name)" : d.Name)</span>
+                        <span class="block text-[13px] text-slate-500 truncate">@(d.EmailList.FirstOrDefault() ?? d.Company)</span>
+                    </span>
+                </button>
+            }
+            @if (visible.Count == 0)
+            {
+                <p class="text-center text-slate-500 text-[14px] py-6">Nothing here.</p>
+            }
+        </div>
+        <div class="mt-auto p-3.5 border-t border-slate-200">
+            <button class="w-full h-[46px] rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-800 font-extrabold text-[15px]"
+                    disabled="@(validPending == 0)" @onclick="ApproveAllValid">
+                Approve all valid (@validPending)
+            </button>
+            <p class="text-[12px] text-slate-500 mt-2">Skips contacts with errors or possible duplicates — review those one by one.</p>
+        </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 md:min-h-0 md:overflow-y-auto scroll-thin px-6 py-3 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-blue-200 text-blue-900 font-black text-lg flex items-center justify-center">@Current.Initials</div>
+            <div class="flex-1 min-w-[200px]">
+                <div class="text-[14px] text-slate-500 font-bold">Contact @(_idx + 1) of @Drafts.Count · file row @Current.RowNumber</div>
+                <div class="text-[21px] font-black leading-tight">@(string.IsNullOrWhiteSpace(Current.Name) ? "(no name)" : Current.Name)</div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full text-[14px] font-extrabold @StatusClass(Current.Status)">@Current.Status</span>
+        </div>
+
+        @if (CurrentErrors.Count > 0)
+        {
+            <div role="alert" class="rounded-xl border border-red-300 bg-red-50 text-red-800 px-4 py-2 text-[14px]">
+                <strong>Fix before approving:</strong> @string.Join(" · ", CurrentErrors)
+            </div>
+        }
+        @if (currentDuplicate is { } dupMsg)
+        {
+            <div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-900 px-4 py-2 text-[14px]">
+                <strong>Possible duplicate:</strong> @dupMsg You can still approve it, or skip it.
+            </div>
+        }
+
+        @* @key fuerza a recrear los inputs al cambiar de contacto *@
+        <ContactForm @key="Current" Draft="Current" OnChanged="() => { }" />
+    </div>
+</div>
+
+<footer class="shrink-0 flex flex-wrap items-center gap-3 px-[30px] py-3 bg-white border-t border-slate-200">
+    <button class="h-11 px-5 rounded-xl border border-slate-300 bg-white text-[16px] font-semibold text-slate-700 hover:bg-slate-50" @onclick="OnBack">@BackLabel</button>
+    <button class="h-11 px-5 rounded-xl border border-slate-300 bg-white text-[16px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            disabled="@(_idx == 0)" @onclick="() => _idx--">‹ Previous</button>
+    <div class="flex-1"></div>
+    @if (Current.Status == DraftStatus.Skipped)
+    {
+        <button class="h-11 px-6 rounded-xl border border-slate-300 bg-white text-[16px] font-bold text-slate-600 hover:bg-slate-50" @onclick="() => Current.Status = DraftStatus.Pending">Undo skip</button>
+    }
+    else
+    {
+        <button class="h-11 px-6 rounded-xl border border-slate-300 bg-white text-[16px] font-bold text-slate-600 hover:bg-slate-50" @onclick="Skip">Skip</button>
+    }
+    @* Sin pendientes, el botón principal pasa a ser "Finish review" *@
+    @if (Count(DraftStatus.Pending) == 0)
+    {
+        <button @key="@("finish")" class="h-11 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[17px] font-extrabold shadow-lg shadow-indigo-300/60" @onclick="OnFinish">
+            Finish review →
+        </button>
+    }
+    else
+    {
+        <button @key="@("approve")" class="h-11 px-6 rounded-xl text-white text-[17px] font-extrabold @(CurrentErrors.Count > 0 ? "bg-slate-400 cursor-not-allowed" : "bg-green-600 hover:bg-green-700 shadow-lg shadow-green-300/60")"
+                disabled="@(CurrentErrors.Count > 0)" @onclick="Approve">
+            @(currentDuplicate is not null ? "Approve anyway & next →" : "Approve & next →")
+        </button>
+    }
+</footer>
+
+@code {
+    [Parameter, EditorRequired] public List<ContactDraft> Drafts { get; set; } = new();
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public string BackLabel { get; set; } = "← Back";
+    [Parameter] public EventCallback OnFinish { get; set; }
+
+    private int _idx;
+    private string _filter = "all";
+
+    private ContactDraft Current => Drafts[Math.Clamp(_idx, 0, Drafts.Count - 1)];
+    private List<string> CurrentErrors => ImportService.Validate(Current);
+
+    private int Count(DraftStatus s) => Drafts.Count(d => d.Status == s);
+    private int ProgressPct => Drafts.Count == 0 ? 0 : (int)Math.Round(100.0 * (Drafts.Count - Count(DraftStatus.Pending)) / Drafts.Count);
+
+    private bool IsClean(ContactDraft d, Func<ContactDraft, string?> findDuplicate) =>
+        ImportService.Validate(d).Count == 0 && findDuplicate(d) is null;
+
+    private IEnumerable<ContactDraft> Visible(Func<ContactDraft, string?> findDuplicate) => _filter switch
+    {
+        "pending" => Drafts.Where(d => d.Status == DraftStatus.Pending),
+        "approved" => Drafts.Where(d => d.Status == DraftStatus.Approved),
+        "skipped" => Drafts.Where(d => d.Status == DraftStatus.Skipped),
+        "issues" => Drafts.Where(d => !IsClean(d, findDuplicate)),
+        _ => Drafts
+    };
+
+    protected override void OnInitialized()
+    {
+        // Arrancar en el primer pendiente
+        var first = Drafts.FindIndex(d => d.Status == DraftStatus.Pending);
+        _idx = first >= 0 ? first : 0;
+    }
+
+    private void Approve()
+    {
+        if (CurrentErrors.Count > 0) return;
+        Current.Status = DraftStatus.Approved;
+        GoToNextPending();
+    }
+
+    private void Skip()
+    {
+        Current.Status = DraftStatus.Skipped;
+        GoToNextPending();
+    }
+
+    private void ApproveAllValid()
+    {
+        var findDuplicate = ImportService.DuplicateChecker(Drafts);
+        foreach (var d in Drafts.Where(d => d.Status == DraftStatus.Pending).ToList())
+        {
+            if (IsClean(d, findDuplicate))
+                d.Status = DraftStatus.Approved;
+        }
+        GoToNextPending();
+    }
+
+    private void GoToNextPending()
+    {
+        var n = Drafts.Count;
+        for (int k = 1; k <= n; k++)
+        {
+            var j = (_idx + k) % n;
+            if (Drafts[j].Status == DraftStatus.Pending) { _idx = j; return; }
+        }
+        // no quedan pendientes: se queda donde está y el botón pasa a "Finish review"
+    }
+
+    private static string StatusClass(DraftStatus s) => s switch
+    {
+        DraftStatus.Approved => "bg-green-100 text-green-800",
+        DraftStatus.Skipped => "bg-slate-200 text-slate-600",
+        _ => "bg-indigo-100 text-indigo-800"
+    };
+
+    private static string DotClass(ContactDraft d, bool bad, bool dup) => d.Status switch
+    {
+        DraftStatus.Approved => "bg-green-600 text-white",
+        DraftStatus.Skipped => "bg-slate-200 text-slate-600",
+        _ when bad => "bg-red-100 text-red-700",
+        _ when dup => "bg-amber-100 text-amber-800",
+        _ => "bg-green-100 text-green-700" // válido, aún sin aprobar
+    };
+
+    private static string DotMark(ContactDraft d, bool bad, bool dup) => d.Status switch
+    {
+        DraftStatus.Skipped => "–",
+        DraftStatus.Pending when bad => "!",
+        DraftStatus.Pending when dup => "≈",
+        _ => "✓"
+    };
+}

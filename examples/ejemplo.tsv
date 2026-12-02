@@ -1,0 +1,9 @@
+﻿Nombre	Empresa	Departamento	Teléfono	Correo	Tipo	Notas
+María Quispe	Andina SRL	Compras	+591720001	maria@tsv.example.com	Cliente	Contacto completo
+José Núñez	Transportes Sur	Logística	+591720002	jose@tsv.example.com	Proveedor	
+Carla Méndez	Andina SRL	Ventas	+591720003	carla@tsv.example.com	Empleado	Oficina 2, piso 3
+Pedro Rojas	Rojas y Cía	Gerencia	+591720004	pedro@tsv.example.com	Socio	
+Ana Flores	Flores Ltda	Finanzas		ana@tsv.example.com	Cliente	Error: falta teléfono
+Luis Vargas	Vargas SA	Soporte	+591720006	luis-sin-arroba	Cliente	Error: email inválido
+	Sin Nombre SRL		+591720007	info@tsv.example.com	Cliente	Error: falta nombre
+Rosa Ibáñez	Andina SRL	Compras	+591720008	maria@tsv.example.com	Cliente	Duplicado: mismo email que María

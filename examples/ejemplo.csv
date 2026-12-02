@@ -1,0 +1,9 @@
+﻿Nombre;Empresa;Departamento;Teléfono;Correo;Tipo;Notas
+María Quispe;Andina SRL;Compras;+591710001;maria@csv.example.com;Cliente;Contacto completo
+José Núñez;Transportes Sur;Logística;+591710002;jose@csv.example.com;Proveedor;
+Carla Méndez;Andina SRL;Ventas;+591710003;carla@csv.example.com;Empleado;Oficina 2, piso 3
+Pedro Rojas;Rojas y Cía;Gerencia;+591710004;pedro@csv.example.com;Socio;
+Ana Flores;Flores Ltda;Finanzas;;ana@csv.example.com;Cliente;Error: falta teléfono
+Luis Vargas;Vargas SA;Soporte;+591710006;luis-sin-arroba;Cliente;Error: email inválido
+;Sin Nombre SRL;;+591710007;info@csv.example.com;Cliente;Error: falta nombre
+Rosa Ibáñez;Andina SRL;Compras;+591710008;maria@csv.example.com;Cliente;Duplicado: mismo email que María

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ATOM CRM · Contacts (demo import)</title>
+    <base href="/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tailwind Play CDN: suficiente para la demo. En ATOM usar tu build de Tailwind. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['Nunito', 'system-ui', 'sans-serif'] } } } };
+    </script>
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="font-sans text-slate-900">
+    <div id="app">
+        <div class="h-screen flex items-center justify-center text-indigo-600 font-bold">Cargando ATOM CRM…</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Ocurrió un error inesperado. <a href="" class="reload">Recargar</a>
+        <a class="dismiss">✕</a>
+    </div>
+
+    <script>
+        // Descarga de texto (CSV) desde Blazor
+        window.atomDownload = function (fileName, text) {
+            const blob = new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+    </script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+</html>

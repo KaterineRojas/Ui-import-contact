@@ -1,0 +1,9 @@
+<div>
+    <div class="text-[12px] font-extrabold tracking-wider text-slate-500 uppercase">@Label</div>
+    <div class="text-[16px] text-slate-900 mt-0.5 break-words">@(string.IsNullOrWhiteSpace(Value) ? "—" : Value)</div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+}

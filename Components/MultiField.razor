@@ -1,0 +1,67 @@
+@* Campo que admite varios valores: el primero es el principal y los demás se agregan hasta Limit. *@
+<div class="flex flex-col gap-1.5">
+    <div class="flex justify-between items-baseline text-[15px] font-semibold text-slate-700">
+        <span>@Label @if (Required) {<span class="text-red-600">*</span>}</span>
+        <span class="text-[13px] font-normal @CounterClass(0)">@Length(0)/@Max</span>
+    </div>
+
+    @for (int i = 0; i < Math.Max(1, Values.Count); i++)
+    {
+        var n = i;
+        <div class="flex items-center gap-2">
+            <input value="@(n < Values.Count ? Values[n] : "")" @oninput="e => Set(n, e)"
+                   placeholder="@(n == 0 ? Placeholder : $"Additional {ItemName}")"
+                   aria-label="@(n == 0 ? Label : $"Additional {ItemName} {n}")"
+                   class="flex-1 min-w-0 h-[42px] px-3 rounded-xl bg-white text-[16px] outline-none placeholder:text-slate-500 focus:ring-2 @(Invalid ? "border-2 border-red-500 focus:ring-red-100" : "border border-slate-300 focus:border-indigo-500 focus:ring-indigo-100")" />
+            @if (n > 0)
+            {
+                <span class="text-[13px] @CounterClass(n)">@Length(n)/@Max</span>
+                <button type="button" class="px-1 text-slate-500 hover:text-red-600" aria-label="@($"Remove {ItemName} {n}")" @onclick="() => Remove(n)">✕</button>
+            }
+        </div>
+    }
+
+    @if (Values.Count < Limit)
+    {
+        <button type="button" class="self-start text-[14px] font-bold text-green-700 hover:underline" @onclick="Add">+ Add @ItemName</button>
+    }
+    else
+    {
+        <span class="text-[13px] italic text-red-600">You've reached the @Limit @ItemName limit</span>
+    }
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string ItemName { get; set; } = "";
+    [Parameter, EditorRequired] public List<string> Values { get; set; } = new();
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public int Limit { get; set; }
+    [Parameter] public int Max { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+
+    private int Length(int i) => i < Values.Count ? Values[i].Trim().Length : 0;
+    private string CounterClass(int i) => Length(i) > Max ? "text-red-600" : "text-slate-500";
+
+    private Task Set(int i, ChangeEventArgs e)
+    {
+        if (Values.Count == 0) Values.Add("");
+        Values[i] = e.Value?.ToString() ?? "";
+        return Changed.InvokeAsync();
+    }
+
+    private Task Add()
+    {
+        if (Values.Count == 0) Values.Add("");
+        Values.Add("");
+        return Changed.InvokeAsync();
+    }
+
+    private Task Remove(int i)
+    {
+        Values.RemoveAt(i);
+        return Changed.InvokeAsync();
+    }
+}

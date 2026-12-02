@@ -1,0 +1,33 @@
+@* Campo de texto con etiqueta, contador y estado de error (mismo estilo que el modal Register New Contact). *@
+<label class="block @(Wide ? "md:col-span-2" : "")">
+    <span class="flex justify-between items-baseline text-[15px] font-semibold text-slate-700 mb-1">
+        <span>@Label @if (Required) {<span class="text-red-600">*</span>}</span>
+        @if (Max > 0)
+        {
+            <span class="text-[13px] font-normal @(Length > Max ? "text-red-600" : "text-slate-500")">@Length/@Max</span>
+        }
+    </span>
+    <input value="@Value" @oninput="OnInput" placeholder="@Placeholder" type="@Type"
+           class="w-full h-[42px] px-3 rounded-xl bg-white text-[16px] outline-none placeholder:text-slate-500 focus:ring-2 @(Invalid ? "border-2 border-red-500 focus:ring-red-100" : "border border-slate-300 focus:border-indigo-500 focus:ring-indigo-100")" />
+    @if (!string.IsNullOrEmpty(Hint))
+    {
+        <span class="block text-[12px] text-slate-500 mt-1">@Hint</span>
+    }
+</label>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public int Max { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public string Type { get; set; } = "text";
+
+    private int Length => Value?.Trim().Length ?? 0;
+
+    private Task OnInput(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() ?? "");
+}

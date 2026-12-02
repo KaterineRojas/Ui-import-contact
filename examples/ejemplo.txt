@@ -1,0 +1,9 @@
+﻿Nombre|Empresa|Departamento|Teléfono|Correo|Tipo|Notas
+María Quispe|Andina SRL|Compras|+591730001|maria@txt.example.com|Cliente|Contacto completo
+José Núñez|Transportes Sur|Logística|+591730002|jose@txt.example.com|Proveedor|
+Carla Méndez|Andina SRL|Ventas|+591730003|carla@txt.example.com|Empleado|Oficina 2, piso 3
+Pedro Rojas|Rojas y Cía|Gerencia|+591730004|pedro@txt.example.com|Socio|
+Ana Flores|Flores Ltda|Finanzas||ana@txt.example.com|Cliente|Error: falta teléfono
+Luis Vargas|Vargas SA|Soporte|+591730006|luis-sin-arroba|Cliente|Error: email inválido
+|Sin Nombre SRL||+591730007|info@txt.example.com|Cliente
+Rosa Ibáñez|Andina SRL|Compras|+591730008|maria@txt.example.com|Cliente|Duplicado: mismo email que María
