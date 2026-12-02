@@ -99,7 +99,7 @@ public class ColumnMapper
     }
 
     /// <summary>
-    /// Modo "With AI" de la demo: encabezados y, para Email/Phone sin columna, el contenido de las celdas.
+    /// Análisis automático al subir un archivo: encabezados y, para Email/Phone sin columna, el contenido de las celdas.
     /// No usa ningún modelo; para conectar IA real, reemplazar este método por una llamada a un backend.
     /// </summary>
     public List<ColumnMapping> SmartMap(TabularData data)

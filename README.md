@@ -1,7 +1,7 @@
 # ATOM CRM · Contacts + Importar CSV/XLSX (demo Blazor WebAssembly)
 
 Réplica del módulo **Contacts** y del modal **Register New Contact** de ATOM CRM, con la nueva función
-**Import**: subir un `.csv` o `.xlsx`, mapear columnas, **revisar contacto por contacto** (editar → aprobar / omitir)
+**Import**: subir un `.csv` o `.xlsx`, detectar columnas automáticamente (ajustables), **revisar contacto por contacto** (editar → aprobar / omitir)
 y crear N contactos de una vez.
 
 Todo es Razor + C#, así que los componentes se pueden copiar a la app MAUI Blazor.
@@ -44,7 +44,7 @@ Arrastra la carpeta `out/wwwroot` a https://app.netlify.com/drop. El archivo `_r
 |---|---|
 | `Pages/Contacts.razor` | Lista + detalle (réplica). Botón **Import** junto a *New Contact*. |
 | `Components/NewContactModal.razor` | Modal *Register New Contact* (crea de verdad; mismas validaciones que la importación). Enlace “¿Muchos contactos? Importar…”. |
-| `Components/Import/ImportContactsModal.razor` | Asistente: 1 subir → 2 mapear columnas → 3 revisar → 4 resumen / crear. |
+| `Components/Import/ImportContactsModal.razor` | Asistente: 1 subir → 2 revisar (panel *Columns* para ajustar el mapeo) → 3 resumen / crear. |
 | `Components/Import/ImportReview.razor` | Revisión uno por uno: cola con estados, formulario editable, *Approve & next*, *Skip*, *Approve all valid*, filtro. |
 | `Components/DraftField.razor` | Input con etiqueta, contador y estado de error (reutilizable). |
 | `Services/TabularFileReader.cs` | Lee CSV (detecta `,` `;` tab) y XLSX **sin librerías** (zip + XML). `.xls` antiguo no soportado. |

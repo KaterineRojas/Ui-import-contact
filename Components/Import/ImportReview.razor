@@ -13,6 +13,8 @@
     <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600">@Count(DraftStatus.Skipped) skipped</span>
     <span class="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-800">@Count(DraftStatus.Pending) pending</span>
     <div class="flex-1"></div>
+    @* Oculto a propósito: quitar "hidden" para volver a mostrarlo *@
+    <button class="hidden h-9 px-3.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 hover:bg-slate-50 mr-2" @onclick="OnColumns">⚙ Columns</button>
     <label class="flex items-center gap-2 font-semibold text-slate-600">
         Show
         <select @bind="_filter" class="h-9 rounded-lg border border-slate-300 px-2 bg-white">
@@ -85,7 +87,7 @@
         }
 
         @* @key fuerza a recrear los inputs al cambiar de contacto *@
-        <ContactForm @key="Current" Draft="Current" OnChanged="() => { }" />
+        <ContactForm @key="Current" Draft="Current" RequiredFirst="true" OnChanged="() => { }" />
     </div>
 </div>
 
@@ -121,6 +123,7 @@
 @code {
     [Parameter, EditorRequired] public List<ContactDraft> Drafts { get; set; } = new();
     [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback OnColumns { get; set; }
     [Parameter] public string BackLabel { get; set; } = "← Back";
     [Parameter] public EventCallback OnFinish { get; set; }
 

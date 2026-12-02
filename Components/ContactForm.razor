@@ -1,8 +1,87 @@
 @implements IHandleEvent
 @inject ContactImportService Validator
 
-@* Campos de un contacto: se usan igual al crear uno por uno y al revisar una importación. *@
+@* Campos de un contacto: se usan igual al crear uno por uno y al revisar una importación.
+   Con RequiredFirst se ven primero los obligatorios y el resto queda detrás de "Show all fields". *@
 <div class="flex flex-col gap-4">
+    @if (RequiredFirst)
+    {
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            @NameField
+            @PhoneField
+            @EmailField
+        </div>
+
+        <button type="button" aria-expanded="@(_showAll ? "true" : "false")" @onclick="() => _showAll = !_showAll"
+                class="self-start h-10 px-5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold text-[15px]">
+            @(_showAll ? "▴ Hide extra fields" : FilledExtras > 0 ? $"▾ Show all fields ({FilledExtras} with data)" : "▾ Show all fields")
+        </button>
+
+        @if (_showAll)
+        {
+            @TypeField
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                @ProfessionalCard
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
+                    @AliasField
+                    @ImField
+                    @AddressField
+                </div>
+            </div>
+            @NotesField
+        }
+    }
+    else
+    {
+        @TypeField
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            @NameField
+            @AliasField
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            @ProfessionalCard
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
+                <div class="font-extrabold tracking-wider text-[15px] text-slate-700 flex items-center gap-2"><span class="text-green-600">☏</span> PRIMARY CONTACT</div>
+                @PhoneField
+                @EmailField
+                @ImField
+                @AddressField
+            </div>
+        </div>
+
+        @NotesField
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ContactDraft Draft { get; set; } = new();
+    [Parameter] public bool ShowErrors { get; set; } = true;
+    /// <summary>Avisa al padre para que vuelva a validar.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public bool RequiredFirst { get; set; }
+
+    private bool _showAll;
+
+    private int FilledExtras =>
+        new[] { Draft.Alias, Draft.Company, Draft.Department, Draft.Birthday, Draft.Disc, Draft.Address, Draft.Notes }
+            .Count(v => !string.IsNullOrWhiteSpace(v)) + (Draft.ImList.Count > 0 ? 1 : 0);
+
+    private bool HasHiddenError =>
+        new[] { nameof(ContactDraft.Alias), nameof(ContactDraft.Company), nameof(ContactDraft.Department), nameof(ContactDraft.Birthday),
+                nameof(ContactDraft.Disc), nameof(ContactDraft.Ims), nameof(ContactDraft.Address) }.Any(HasError)
+        || Draft.Notes.Trim().Length > ContactDraft.MaxNotes;
+
+    // Si hay un error en un campo oculto, abrir todo para que se pueda corregir
+    protected override void OnInitialized() => _showAll = HasHiddenError;
+
+    private bool HasError(string field) => ShowErrors && Validator.HasError(Draft, field);
+
+    // MultiField necesita un callback para disparar el evento; el aviso al padre se hace abajo
+    private void Refresh() { }
+
+    private RenderFragment TypeField => @<text>
     <div class="flex flex-wrap items-center gap-3">
         <div class="text-[14px] font-extrabold tracking-wider text-slate-700">CONTACT TYPE</div>
         <div role="radiogroup" aria-label="Contact type" class="inline-flex flex-wrap gap-1.5 p-1 border border-slate-200 rounded-xl bg-slate-100">
@@ -13,15 +92,19 @@
             }
         </div>
     </div>
+    </text>;
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+    private RenderFragment NameField => @<text>
         <MultiField Label="Name" ItemName="name" Placeholder="Primary name" Required="true" Values="Draft.Names" Changed="Refresh"
                     Limit="ContactDraft.LimitNames" Max="ContactDraft.MaxName" Invalid="@HasError(nameof(ContactDraft.Names))" />
+    </text>;
+
+    private RenderFragment AliasField => @<text>
         <DraftField Label="Alias" Max="ContactDraft.MaxAlias" Placeholder="Alias"
                     @bind-Value="Draft.Alias" Invalid="@HasError(nameof(ContactDraft.Alias))" />
-    </div>
+    </text>;
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    private RenderFragment ProfessionalCard => @<text>
         <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
             <div class="font-extrabold tracking-wider text-[15px] text-slate-700 flex items-center gap-2"><span class="text-green-600">▦</span> PROFESSIONAL DETAILS</div>
             <DraftField Label="Company" Max="ContactDraft.MaxCompany" Placeholder="Company"
@@ -40,20 +123,29 @@
                 </select>
             </label>
         </div>
+    </text>;
 
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
-            <div class="font-extrabold tracking-wider text-[15px] text-slate-700 flex items-center gap-2"><span class="text-green-600">☏</span> PRIMARY CONTACT</div>
+    private RenderFragment PhoneField => @<text>
             <MultiField Label="Phone" ItemName="phone" Placeholder="Primary phone" Required="true" Values="Draft.Phones" Changed="Refresh"
                         Limit="ContactDraft.LimitPhones" Max="ContactDraft.MaxPhone" Invalid="@HasError(nameof(ContactDraft.Phones))" />
+    </text>;
+
+    private RenderFragment EmailField => @<text>
             <MultiField Label="Email" ItemName="email" Placeholder="Primary email" Required="true" Values="Draft.Emails" Changed="Refresh"
                         Limit="ContactDraft.LimitEmails" Max="ContactDraft.MaxEmail" Invalid="@HasError(nameof(ContactDraft.Emails))" />
+    </text>;
+
+    private RenderFragment ImField => @<text>
             <MultiField Label="IM (WhatsApp/Slack)" ItemName="IM" Placeholder="WhatsApp / Slack" Values="Draft.Ims" Changed="Refresh"
                         Limit="ContactDraft.LimitIms" Max="ContactDraft.MaxIM" Invalid="@HasError(nameof(ContactDraft.Ims))" />
+    </text>;
+
+    private RenderFragment AddressField => @<text>
             <DraftField Label="Address" Max="ContactDraft.MaxAddress" Placeholder="Address"
                         @bind-Value="Draft.Address" Invalid="@HasError(nameof(ContactDraft.Address))" />
-        </div>
-    </div>
+    </text>;
 
+    private RenderFragment NotesField => @<text>
     <label class="block bg-white border border-slate-200 rounded-2xl p-4">
         <span class="flex justify-between items-baseline mb-2">
             <span class="font-extrabold tracking-wider text-[15px] text-slate-700">NOTES</span>
@@ -62,18 +154,7 @@
         <textarea @bind="Draft.Notes" @bind:event="oninput" rows="3" placeholder="Add notes..."
                   class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-[16px] outline-none placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"></textarea>
     </label>
-</div>
-
-@code {
-    [Parameter, EditorRequired] public ContactDraft Draft { get; set; } = new();
-    [Parameter] public bool ShowErrors { get; set; } = true;
-    /// <summary>Avisa al padre para que vuelva a validar.</summary>
-    [Parameter] public EventCallback OnChanged { get; set; }
-
-    private bool HasError(string field) => ShowErrors && Validator.HasError(Draft, field);
-
-    // MultiField necesita un callback para disparar el evento; el aviso al padre se hace abajo
-    private void Refresh() { }
+    </text>;
 
     // Todo evento del formulario (inputs propios y de los hijos) pasa por aquí
     async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem item, object? arg)
